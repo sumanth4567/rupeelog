@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>RupeeLog</title>
+
+  <!-- iOS PWA Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RupeeLog" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect width='180' height='180' rx='40' fill='%230f172a'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='90' fill='%2322c55e' font-family='sans-serif' font-weight='bold'>₹</text></svg>" />
+
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --income: #22c55e;
+      --expense: #ef4444;
+      --border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      margin: 0;
+    }
+
+    .month-picker {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .summary-card {
+      background: var(--card);
+      padding: 12px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .summary-card span {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .summary-card strong {
+      font-size: 1rem;
+    }
+
+    .val-income { color: var(--income); }
+    .val-expense { color: var(--expense); }
+
+    .card {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .toggle-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .toggle-btn {
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+
+    .toggle-btn.active-expense {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: var(--expense);
+      color: var(--expense);
+    }
+
+    .toggle-btn.active-income {
+      background: rgba(34, 197, 94, 0.15);
+      border-color: var(--income);
+      color: var(--income);
+    }
+
+    .form-row {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .input-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 1rem;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: white;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+
+    .export-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .btn-export {
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    .tx-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tx-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
+      background: #0f172a;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .tx-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tx-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .tx-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .tx-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .tx-amount {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .btn-del {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 20px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>RupeeLog</h1>
+      <input type="month" id="monthPicker" class="month-picker" />
+    </header>
+
+    <div class="summary-grid">
+      <div class="summary-card">
+        <span>Income</span>
+        <strong id="totalIncome" class="val-income">₹0</strong>
+      </div>
+      <div class="summary-card">
+        <span>Expense</span>
+        <strong id="totalExpense" class="val-expense">₹0</strong>
+      </div>
+      <div class="summary-card">
+        <span>Balance</span>
+        <strong id="netBalance">₹0</strong>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toggle-group">
+        <button type="button" id="btnExpense" class="toggle-btn active-expense">Expense</button>
+        <button type="button" id="btnIncome" class="toggle-btn">Income</button>
+      </div>
+
+      <form id="txForm" class="form-row">
+        <div class="input-pair">
+          <input type="number" id="amount" placeholder="Amount (₹)" step="0.01" min="0.01" required />
+          <input type="date" id="date" required />
+        </div>
+        <select id="category"></select>
+        <input type="text" id="note" placeholder="Note / Description (optional)" />
+        <button type="submit" class="btn-primary">Add Entry</button>
+      </form>
+    </div>
+
+    <div class="export-row">
+      <button type="button" id="exportCsv" class="btn-export">Export CSV</button>
+      <button type="button" id="exportJson" class="btn-export">Export JSON</button>
+    </div>
+
+    <div class="card">
+      <div style="font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; font-weight: 600;">
+        Transactions for <span id="listMonthLabel"></span>
+      </div>
+      <div id="txList" class="tx-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'rupeelog_transactions_v1';
+    const CATEGORIES = {
+      expense: ['Food', 'Groceries', 'Transport', 'Bills', 'Shopping', 'Health', 'Other'],
+      income: ['Salary', 'Freelance', 'Refund', 'Investment', 'Other']
+    };
+
+    let currentType = 'expense';
+    let transactions = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+    const monthPicker = document.getElementById('monthPicker');
+    const dateInput = document.getElementById('date');
+    const categorySelect = document.getElementById('category');
+    const btnExpense = document.getElementById('btnExpense');
+    const btnIncome = document.getElementById('btnIncome');
+    const txForm = document.getElementById('txForm');
+    const txList = document.getElementById('txList');
+
+    // Initialize default month & date to today
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    monthPicker.value = `${yyyy}-${mm}`;
+    dateInput.value = `${yyyy}-${mm}-${dd}`;
+
+    function populateCategories() {
+      categorySelect.innerHTML = '';
+      CATEGORIES[currentType].forEach(cat => {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        categorySelect.appendChild(opt);
+      });
+    }
+
+    function setType(type) {
+      currentType = type;
+      btnExpense.className = `toggle-btn ${type === 'expense' ? 'active-expense' : ''}`;
+      btnIncome.className = `toggle-btn ${type === 'income' ? 'active-income' : ''}`;
+      populateCategories();
+    }
+
+    btnExpense.addEventListener('click', () => setType('expense'));
+    btnIncome.addEventListener('click', () => setType('income'));
+    monthPicker.addEventListener('change', render);
+
+    function getMonthFileName(ym) {
+      const [year, month] = ym.split('-');
+      const monthName = new Date(Number(year), Number(month) - 1, 1).toLocaleString('en-US', { month: 'long' });
+      return `${monthName}-${year}`;
+    }
+
+    function getFiltered() {
+      const ym = monthPicker.value;
+      return transactions
+        .filter(t => t.date.startsWith(ym))
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    }
+
+    function formatCurrency(num) {
+      return '₹' + Number(num).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    }
+
+    function render() {
+      const filtered = getFiltered();
+      document.getElementById('listMonthLabel').textContent = getMonthFileName(monthPicker.value).replace('-', ' ');
+
+      const income = filtered.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+      const expense = filtered.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+
+      document.getElementById('totalIncome').textContent = formatCurrency(income);
+      document.getElementById('totalExpense').textContent = formatCurrency(expense);
+      document.getElementById('netBalance').textContent = formatCurrency(income - expense);
+
+      if (filtered.length === 0) {
+        txList.innerHTML = '<div class="empty-state">No entries logged for this month.</div>';
+        return;
+      }
+
+      txList.innerHTML = '';
+      filtered.forEach(t => {
+        const el = document.createElement('div');
+        el.className = 'tx-item';
+        const sign = t.type === 'income' ? '+' : '-';
+        const colorClass = t.type === 'income' ? 'val-income' : 'val-expense';
+
+        el.innerHTML = `
+          <div class="tx-info">
+            <span class="tx-title">${t.category}${t.note ? ` • ${t.note}` : ''}</span>
+            <span class="tx-meta">${t.date}</span>
+          </div>
+          <div class="tx-right">
+            <span class="tx-amount ${colorClass}">${sign}${formatCurrency(t.amount)}</span>
+            <button class="btn-del" aria-label="Delete" onclick="deleteTx(${t.id})">✕</button>
+          </div>
+        `;
+        txList.appendChild(el);
+      });
+    }
+
+    window.deleteTx = function(id) {
+      transactions = transactions.filter(t => t.id !== id);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+      render();
+    };
+
+    txForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const amount = parseFloat(document.getElementById('amount').value);
+      const date = dateInput.value;
+      const category = categorySelect.value;
+      const note = document.getElementById('note').value.trim();
+
+      if (!amount || amount <= 0 || !date) return;
+
+      transactions.push({
+        id: Date.now(),
+        type: currentType,
+        amount,
+        date,
+        category,
+        note
+      });
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+      monthPicker.value = date.slice(0, 7);
+      txForm.reset();
+      dateInput.value = date;
+      render();
+    });
+
+    function triggerDownload(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('exportCsv').addEventListener('click', () => {
+      const data = getFiltered();
+      const filename = `${getMonthFileName(monthPicker.value)}.csv`;
+      const header = ['Date', 'Type', 'Category', 'Amount', 'Note'].join(',');
+      const rows = data.map(t => [
+        t.date,
+        t.type,
+        `"${t.category.replace(/"/g, '""')}"`,
+        t.amount,
+        `"${(t.note || '').replace(/"/g, '""')}"`
+      ].join(','));
+      triggerDownload([header, ...rows].join('\n'), filename, 'text/csv;charset=utf-8;');
+    });
+
+    document.getElementById('exportJson').addEventListener('click', () => {
+      const data = getFiltered();
+      const filename = `${getMonthFileName(monthPicker.value)}.json`;
+      const payload = {
+        month: getMonthFileName(monthPicker.value),
+        exportedAt: new Date().toISOString(),
+        transactions: data
+      };
+      triggerDownload(JSON.stringify(payload, null, 2), filename, 'application/json');
+    });
+
+    // Register Service Worker for offline PWA support
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    populateCategories();
+    render();
+  </script>
+</body>
+</html>
