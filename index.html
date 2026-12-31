@@ -83,7 +83,7 @@
       border: 1px solid transparent;
       background: var(--card-elevated);
       color: var(--text);
-      font-size: 16px; /* Prevents iOS auto-zoom on focus */
+      font-size: 16px;
       font-family: inherit;
       outline: none;
       transition: border-color 0.15s ease;
@@ -97,7 +97,7 @@
       color: var(--muted);
     }
 
-    /* Custom dropdown chevron for select */
+    /* Custom dropdown chevron */
     .select-wrap {
       position: relative;
       width: 100%;
@@ -269,6 +269,84 @@
       background: var(--card-elevated);
     }
 
+    /* Spending Breakdown Chart */
+    .chart-badges {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .badge-box {
+      background: var(--card-elevated);
+      padding: 10px 12px;
+      border-radius: 12px;
+      min-width: 0;
+    }
+
+    .badge-label {
+      display: block;
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 3px;
+    }
+
+    .badge-val {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+    }
+
+    .bar-cat {
+      font-weight: 500;
+    }
+
+    .bar-amt {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      background: #000000;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--expense);
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+
+    .bar-fill.is-top { background: #ff453a; }
+    .bar-fill.is-low { background: #30d158; }
+
     /* Transactions List */
     .list-header {
       font-size: 0.8rem;
@@ -390,6 +468,12 @@
       <button type="button" id="exportJson" class="btn-export">Export JSON</button>
     </div>
 
+    <div class="card" id="chartCard" style="display: none;">
+      <div class="list-header">Spending Breakdown</div>
+      <div id="chartBadges" class="chart-badges"></div>
+      <div id="barList" class="bar-list"></div>
+    </div>
+
     <div class="card">
       <div class="list-header">
         Transactions • <span id="listMonthLabel"></span>
@@ -461,6 +545,61 @@
       return '₹' + Number(num).toLocaleString('en-IN', { maximumFractionDigits: 2 });
     }
 
+    function renderChart(filtered) {
+      const chartCard = document.getElementById('chartCard');
+      const chartBadges = document.getElementById('chartBadges');
+      const barList = document.getElementById('barList');
+
+      const expenses = filtered.filter(t => t.type === 'expense');
+      if (expenses.length === 0) {
+        chartCard.style.display = 'none';
+        return;
+      }
+
+      chartCard.style.display = 'block';
+
+      const totals = {};
+      let grandTotal = 0;
+      expenses.forEach(t => {
+        totals[t.category] = (totals[t.category] || 0) + t.amount;
+        grandTotal += t.amount;
+      });
+
+      const sorted = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+      const highest = sorted[0];
+      const lowest = sorted[sorted.length - 1];
+
+      chartBadges.innerHTML = `
+        <div class="badge-box">
+          <span class="badge-label">Most Spent</span>
+          <span class="badge-val" style="color: var(--expense);">${highest[0]} • ${formatCurrency(highest[1])}</span>
+        </div>
+        <div class="badge-box">
+          <span class="badge-label">Least Spent</span>
+          <span class="badge-val" style="color: var(--income);">${lowest[0]} • ${formatCurrency(lowest[1])}</span>
+        </div>
+      `;
+
+      const maxVal = highest[1];
+      barList.innerHTML = sorted.map(([cat, amt], idx) => {
+        const pct = grandTotal > 0 ? Math.round((amt / grandTotal) * 100) : 0;
+        const barWidth = maxVal > 0 ? (amt / maxVal) * 100 : 0;
+        const colorClass = idx === 0 ? 'is-top' : (idx === sorted.length - 1 && sorted.length > 1 ? 'is-low' : '');
+
+        return `
+          <div class="bar-row">
+            <div class="bar-meta">
+              <span class="bar-cat">${cat}</span>
+              <span class="bar-amt">${formatCurrency(amt)} (${pct}%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill ${colorClass}" style="width: ${barWidth}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function render() {
       const filtered = getFiltered();
       document.getElementById('listMonthLabel').textContent = getMonthFileName(monthPicker.value).replace('-', ' ');
@@ -471,6 +610,8 @@
       document.getElementById('totalIncome').textContent = formatCurrency(income);
       document.getElementById('totalExpense').textContent = formatCurrency(expense);
       document.getElementById('netBalance').textContent = formatCurrency(income - expense);
+
+      renderChart(filtered);
 
       if (filtered.length === 0) {
         txList.innerHTML = '<div class="empty-state">No entries logged for this month.</div>';
